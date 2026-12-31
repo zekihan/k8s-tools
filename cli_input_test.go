@@ -94,6 +94,17 @@ func TestUpdateCLIRejectsExtraArguments(t *testing.T) {
 	}
 }
 
+func TestUpdateCLIRejectsEmptyDirectory(t *testing.T) {
+	root, charts := helmFixture(t, []bool{false})
+	t.Chdir(root)
+
+	code, stdout, stderr := runInputCLIStreams(t, "update", "")
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "directory must not be empty") {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q; want an empty directory error", code, stdout, stderr)
+	}
+	assertAttempted(t, charts, false)
+}
+
 func TestUpdateCLIPreservesLiteralDollarInDirectory(t *testing.T) {
 	root, charts := helmFixture(t, []bool{false, false})
 	literal := filepath.Join(root, "$K8S_TOOLS_DIRECTORY")
