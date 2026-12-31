@@ -114,10 +114,11 @@ func runCommand(ctx context.Context, timeout time.Duration, dir, name string, ar
 	var output tailBuffer
 	cmd.Stdout, cmd.Stderr = &output, &output
 	err := cmd.Run()
+	// CommandContext stops watching when the process exits, but a helper
+	// can still hold an output pipe open past the deadline.
+	err = errors.Join(err, ctx.Err())
 	if err != nil {
 		cleanup()
-		// Keep the original exit/start error as well as the cancellation cause.
-		err = errors.Join(err, ctx.Err())
 	}
 	result := strings.TrimSpace(output.String())
 	if output.truncated {
