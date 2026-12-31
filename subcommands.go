@@ -30,6 +30,9 @@ func handleUpdateCmd(args []string) {
 			os.Exit(1)
 		}
 		searchDir = home + "/repos"
+	} else if searchDir == "" {
+		fmt.Fprintln(os.Stderr, "update directory must not be empty. Use . for the current directory.")
+		os.Exit(1)
 	}
 
 	absSearchDir, err := absoluteUpdateDir(searchDir)

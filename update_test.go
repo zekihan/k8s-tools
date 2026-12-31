@@ -253,7 +253,7 @@ func TestUpdateCLIUsesRelativeHelmPaths(t *testing.T) {
 	installHelm(t, `[ "$*" = "dependency update" ] && [ -f Chart.yaml ] || exit 99
 printf 'attempted\n' > .attempted
 status=0
-for path in "$HELM_REPOSITORY_CONFIG" "$HELM_REGISTRY_CONFIG" "$HELM_REPOSITORY_CACHE" \
+for path in "$HELM_REPOSITORY_CONFIG" "$HELM_REGISTRY_CONFIG" "$HELM_REPOSITORY_CACHE" "$HELM_KUBECAFILE" \
             "$HELM_CONTENT_CACHE" "$HELM_CONFIG_HOME" "$HELM_CACHE_HOME" "$HELM_DATA_HOME" "$HELM_PLUGINS"; do
     if [ ! -e "$path" ]; then
         printf 'missing Helm path: %s\n' "$path" >&2
@@ -268,6 +268,7 @@ exit "$status"
 	}{
 		{"HELM_REPOSITORY_CONFIG", "helm config/repositories.yaml", "apiVersion: v1\nrepositories: []\n"},
 		{"HELM_REGISTRY_CONFIG", "helm config/registry.json", `{"auths":{}}`},
+		{"HELM_KUBECAFILE", "helm config/ca.crt", "fixture\n"},
 		{"HELM_REPOSITORY_CACHE", "repository-cache", ""},
 		{"HELM_CONTENT_CACHE", "content-cache", ""},
 		{"HELM_CONFIG_HOME", "config-home", ""},
@@ -293,6 +294,28 @@ exit "$status"
 	code, output := runInputCLI(t, "--threads", "2", "update", root)
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 with caller-relative Helm paths\n%s", code, output)
+	}
+	assertAttempted(t, charts, true)
+}
+
+func TestUpdateCLIResolvesKubeconfigList(t *testing.T) {
+	root, charts := helmFixture(t, []bool{false})
+	installHelm(t, `printf 'attempted\n' > .attempted
+[ "$KUBECONFIG" = "$EXPECTED_KUBECONFIG" ] || exit 1
+`)
+	t.Chdir(t.TempDir())
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	absolute := filepath.Join(root, "absolute.config")
+	sep := string(os.PathListSeparator)
+	t.Setenv("KUBECONFIG", strings.Join([]string{absolute, "first config", "", "second.config"}, sep))
+	t.Setenv("EXPECTED_KUBECONFIG", strings.Join([]string{absolute, filepath.Join(cwd, "first config"), "", filepath.Join(cwd, "second.config")}, sep))
+
+	code, output := runInputCLI(t, "update", root)
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0 with caller-relative KUBECONFIG entries\n%s", code, output)
 	}
 	assertAttempted(t, charts, true)
 }

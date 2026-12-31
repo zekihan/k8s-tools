@@ -125,6 +125,22 @@ fi
 	assertStopped(t, filepath.Join(charts[0], ".child"))
 }
 
+func TestDeadlineWhileDrainingHelmOutput(t *testing.T) {
+	root, charts := helmFixture(t, []bool{true, false})
+	installHelm(t, `echo attempted > .attempted
+if [ -f .fail ]; then
+    # The helper holds the output pipe past the deadline but less than WaitDelay.
+    sleep 0.75 &
+fi
+exit 0
+`)
+	err := updateAll(context.Background(), root, 1, 400*time.Millisecond)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), charts[0]) || strings.Contains(err.Error(), charts[1]) {
+		t.Fatalf("error = %v, want a deadline failure for the first chart only", err)
+	}
+	assertAttempted(t, charts, true)
+}
+
 func TestUpdateConcurrencyBound(t *testing.T) {
 	root, charts := helmFixture(t, []bool{false, false, false, false})
 	installHelm(t, `echo attempted > .attempted
