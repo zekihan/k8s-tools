@@ -71,26 +71,39 @@ func setHelmPathOverrides(cmd *exec.Cmd) error {
 		"HELM_CONFIG_HOME",
 		"HELM_CONTENT_CACHE",
 		"HELM_DATA_HOME",
+		"HELM_KUBECAFILE",
 		"HELM_PLUGINS",
 		"HELM_REGISTRY_CONFIG",
 		"HELM_REPOSITORY_CACHE",
 		"HELM_REPOSITORY_CONFIG",
+		"KUBECONFIG",
 	} {
-		path := os.Getenv(name)
-		if path == "" || filepath.IsAbs(path) {
-			continue
+		value := os.Getenv(name)
+		paths := []string{value}
+		if name == "KUBECONFIG" {
+			paths = filepath.SplitList(value)
 		}
-		if prefix == "" {
-			cwd, err := os.Getwd()
-			if err != nil {
-				return fmt.Errorf("resolve relative Helm paths: %w", err)
+		changed := false
+		for i, path := range paths {
+			if path == "" || filepath.IsAbs(path) {
+				continue
 			}
-			sep := string(filepath.Separator)
-			prefix = strings.TrimSuffix(cwd, sep) + sep
-			cmd.Env = cmd.Environ()
+			if prefix == "" {
+				cwd, err := os.Getwd()
+				if err != nil {
+					return fmt.Errorf("resolve relative Helm paths: %w", err)
+				}
+				sep := string(filepath.Separator)
+				prefix = strings.TrimSuffix(cwd, sep) + sep
+				cmd.Env = cmd.Environ()
+			}
+			// Keep components that Helm may resolve through symlinks.
+			paths[i] = prefix + path
+			changed = true
 		}
-		// Prefix the path without cleaning components that Helm may resolve through symlinks.
-		cmd.Env = append(cmd.Env, name+"="+prefix+path)
+		if changed {
+			cmd.Env = append(cmd.Env, name+"="+strings.Join(paths, string(os.PathListSeparator)))
+		}
 	}
 	return nil
 }

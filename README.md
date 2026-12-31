@@ -12,7 +12,7 @@ The update command runs `helm dependency update` for each discovered chart. Helm
 
 An explicit directory argument must be nonempty and is used literally. Use `.` for the current directory. The shell handles any desired variable expansion. Only one directory argument is accepted. Global flags must precede `update`. Extra arguments, including flags after the directory, fail before discovery or Helm execution.
 
-Relative Helm path overrides such as `HELM_REPOSITORY_CONFIG=./repositories.yaml` and `HELM_REGISTRY_CONFIG=./registry.json` resolve from the directory where you run `k8s-tools`. Helm runs each update in the corresponding chart directory.
+Relative Helm path overrides such as `HELM_REPOSITORY_CONFIG=./repositories.yaml`, `HELM_REGISTRY_CONFIG=./registry.json`, and `HELM_KUBECAFILE=./ca.crt` resolve from the directory where you run `k8s-tools`. The same applies to each relative entry in `KUBECONFIG`. Helm runs each update in the corresponding chart directory.
 
 Individual chart failures are logged, and independent charts continue processing. The command exits with status 0 only when every discovered chart succeeds (including when no charts are found). It exits with status 1 if any chart fails or chart discovery fails; the final error lists every failed chart path. `--threads` defaults to the number of CPUs available to the process, must be greater than zero, and must precede `update`; invalid concurrency exits with status 1 before chart discovery or Helm execution.
 
